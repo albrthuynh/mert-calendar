@@ -1,8 +1,5 @@
 "use client";
 
-import { useCalendarEvents } from "../hooks/useCalendarEvents";
-import { useCalendarEventRefresh } from "../hooks/useCalendarEventRefresh";
-
 import { useState, useEffect, useCallback, type CSSProperties } from "react";
 import {
   startOfMonth,
@@ -18,16 +15,10 @@ import {
   isSameMonth,
 } from "date-fns";
 import { ChevronLeft, ChevronRight, ListTodo, Star } from "lucide-react";
-import { EventFormModal } from "./EventFormModal";
-import { EventDetailPopover } from "./EventDetailPopover";
-import { RecurringEventDeleteModal } from "./RecurringEventDeleteModal";
 import { TodoSidebar } from "./TodoSidebar";
 import { ViewToggle, type ViewMode } from "./ViewToggle";
 import { CalendarEvent, ImportantDay, Todo } from "@/types/calendar";
-import {
-  ImportantDayEditorPopover,
-  type ImportantDaySavePayload,
-} from "./ImportantDayEditorPopover";
+import type { ImportantDaySavePayload } from "./ImportantDayEditorPopover";
 import { fireCelebrationConfetti } from "@/lib/confetti";
 import { buildEventCopyPayload } from "@/lib/eventCopy";
 import {
@@ -45,6 +36,13 @@ import {
 } from "@/lib/calendarDataCache";
 import { useNotificationPreferences } from "../context/NotificationPreferencesContext";
 import { useEventReminderScheduler } from "../hooks/useEventReminderScheduler";
+import { useCalendarEvents } from "../hooks/useCalendarEvents";
+import {
+  EventDetailPopover,
+  EventFormModal,
+  ImportantDayEditorPopover,
+  RecurringEventDeleteModal,
+} from "./CalendarDialogs";
 
 interface MonthViewProps {
   onViewChange: (view: ViewMode) => void;
@@ -197,8 +195,6 @@ export function MonthView({ onViewChange, backgroundUrl }: MonthViewProps) {
     },
     [popoverEvent]
   );
-
-  useCalendarEventRefresh(refreshEvents);
 
   const handleCopyEventToDate = useCallback(
     async (event: CalendarEvent, targetDay: Date) => {

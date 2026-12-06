@@ -2,13 +2,15 @@
 
 import { useState } from "react";
 import type { Session } from "next-auth";
+import dynamic from "next/dynamic";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { BriefcaseBusiness, CalendarDays } from "lucide-react";
-import { SettingsModal } from "./SettingsModal";
 import { useCalendarPreferences } from "../context/CalendarPreferencesContext";
 import { useNotificationPreferences } from "../context/NotificationPreferencesContext";
+
+const SettingsModal = dynamic(() => import("./SettingsModal").then((module) => module.SettingsModal));
 
 function UserMenu({
   user,
@@ -136,6 +138,7 @@ export function Navbar({ session }: { session: Session | null }) {
         </Link>
         <Link
           href="/jobs"
+          prefetch={false}
           className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition sm:px-3 ${
             pathname === "/jobs"
               ? "bg-white text-gray-900 shadow-sm dark:bg-gray-700 dark:text-white"

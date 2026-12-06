@@ -1,24 +1,27 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, type RefObject } from "react";
 import { eventsVersionChanged, invalidateEventsCache } from "@/lib/calendarDataCache";
 
 const POLL_INTERVAL_MS = 60 * 1000;
 const IDLE_TIMEOUT_MS = 2 * 60 * 1000;
 
 export function useCalendarEventRefresh(
-  refreshEvents: (options?: { force?: boolean }) => Promise<void>
+  refreshEvents: (options?: { force?: boolean }) => Promise<void>,
+  initialRead: RefObject<Promise<void> | null>,
 ) {
   useEffect(() => {
     let lastActivityAt = Date.now();
     let lastCheckAt: number | null = null;
     let checkInFlight = false;
     let disposed = false;
+    const pendingRead = initialRead.current;
+    let canCheckForChanges = !pendingRead;
 
     const checkForEventChanges = async () => {
       const now = Date.now();
       if (
-        disposed || checkInFlight || document.visibilityState !== "visible" ||
+        disposed || !canCheckForChanges || checkInFlight || document.visibilityState !== "visible" ||
         now - lastActivityAt >= IDLE_TIMEOUT_MS ||
         (lastCheckAt !== null && now - lastCheckAt < POLL_INTERVAL_MS)
       ) return;
@@ -53,6 +56,11 @@ export function useCalendarEventRefresh(
 
     // Unattended tabs must stop querying so Neon can suspend its compute.
     void checkForEventChanges();
+    // Google sync can invalidate the range request. Let that request settle first.
+    void pendingRead?.then(() => {
+      canCheckForChanges = true;
+      void checkForEventChanges();
+    });
     const interval = window.setInterval(checkForEventChanges, POLL_INTERVAL_MS);
     window.addEventListener("focus", handleActivity);
     window.addEventListener("pointerdown", handleActivity);
@@ -70,5 +78,5 @@ export function useCalendarEventRefresh(
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       window.removeEventListener("mert-calendar:events-updated", handleEventsUpdated);
     };
-  }, [refreshEvents]);
+  }, [refreshEvents, initialRead]);
 }

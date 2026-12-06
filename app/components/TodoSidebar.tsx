@@ -4,7 +4,7 @@ import { format, isSameDay } from "date-fns";
 import { X, ListTodo } from "lucide-react";
 import { Todo } from "@/types/calendar";
 import { TodoItem } from "./TodoItem";
-import { TodoFormModal } from "./TodoFormModal";
+import { TodoFormModal } from "./CalendarDialogs";
 import { useState } from "react";
 
 interface TodoSidebarProps {

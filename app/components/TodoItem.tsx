@@ -4,7 +4,7 @@ import { useState, useRef, useEffect } from "react";
 import { format, isPast, isToday } from "date-fns";
 import { Trash2, Clock, Pencil } from "lucide-react";
 import { Todo } from "@/types/calendar";
-import { TodoFormModal } from "./TodoFormModal";
+import { TodoFormModal } from "./CalendarDialogs";
 
 interface TodoItemProps {
   todo: Todo;

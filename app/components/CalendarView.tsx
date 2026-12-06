@@ -1,13 +1,23 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { WeekView } from "./WeekView";
-import { MonthView } from "./MonthView";
+import dynamic from "next/dynamic";
 import { MobileDayView } from "./MobileDayView";
 import { type ViewMode } from "./ViewToggle";
 import { useCalendarPreferences } from "../context/CalendarPreferencesContext";
 
+const WeekView = dynamic(() => import("./WeekView").then((module) => module.WeekView), { loading: CalendarViewLoading });
+const MonthView = dynamic(() => import("./MonthView").then((module) => module.MonthView), { loading: CalendarViewLoading });
+
 const DESKTOP_QUERY = "(min-width: 768px)";
+
+function CalendarViewLoading() {
+  return (
+    <div role="status" className="grid flex-1 place-items-center text-sm text-gray-500 dark:text-gray-400">
+      Loading calendar…
+    </div>
+  );
+}
 
 function useIsDesktop() {
   const [isDesktop, setIsDesktop] = useState<boolean | null>(null);
@@ -30,7 +40,7 @@ export function CalendarView() {
   const isDesktop = useIsDesktop();
 
   if (isDesktop === null) {
-    return <div className="flex-1 min-h-0 min-w-0 bg-white dark:bg-gray-900" />;
+    return <CalendarViewLoading />;
   }
 
   return (

@@ -5,7 +5,7 @@ import { isSameDay, format } from "date-fns";
 import { Plus, ChevronDown, ChevronUp } from "lucide-react";
 import { Todo } from "@/types/calendar";
 import { TodoItem } from "./TodoItem";
-import { TodoFormModal } from "./TodoFormModal";
+import { TodoFormModal } from "./CalendarDialogs";
 
 interface TodoSectionProps {
   day: Date;

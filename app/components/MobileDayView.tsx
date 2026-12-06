@@ -1,8 +1,5 @@
 "use client";
 
-import { useCalendarEvents } from "../hooks/useCalendarEvents";
-import { useCalendarEventRefresh } from "../hooks/useCalendarEventRefresh";
-
 import {
   useState,
   useEffect,
@@ -31,18 +28,10 @@ import {
   Calendar as CalendarIcon,
   CalendarDays,
 } from "lucide-react";
-import { EventFormModal } from "./EventFormModal";
-import { EventDetailPopover } from "./EventDetailPopover";
-import { EventSidebar } from "./EventSidebar";
-import { RecurringEventDeleteModal } from "./RecurringEventDeleteModal";
 import { TodoItem } from "./TodoItem";
-import { TodoFormModal } from "./TodoFormModal";
 import { MobileEventCard } from "./MobileEventCard";
 import { MobileWeekAgenda } from "./MobileWeekAgenda";
-import {
-  ImportantDayEditorPopover,
-  type ImportantDaySavePayload,
-} from "./ImportantDayEditorPopover";
+import type { ImportantDaySavePayload } from "./ImportantDayEditorPopover";
 import { CalendarEvent, ImportantDay, Todo } from "@/types/calendar";
 import { fireCelebrationConfetti } from "@/lib/confetti";
 import { buildEventCopyPayload } from "@/lib/eventCopy";
@@ -62,7 +51,16 @@ import {
 } from "@/lib/calendarDataCache";
 import { useNotificationPreferences } from "../context/NotificationPreferencesContext";
 import { useEventReminderScheduler } from "../hooks/useEventReminderScheduler";
+import { useCalendarEvents } from "../hooks/useCalendarEvents";
 import { useTodoReminderScheduler } from "../hooks/useTodoReminderScheduler";
+import {
+  EventDetailPopover,
+  EventFormModal,
+  EventSidebar,
+  ImportantDayEditorPopover,
+  RecurringEventDeleteModal,
+  TodoFormModal,
+} from "./CalendarDialogs";
 
 type MobileTab = "todos" | "events";
 type MobileCalendarMode = "day" | "week" | "month";
@@ -255,8 +253,6 @@ export function MobileDayView({ backgroundUrl }: MobileDayViewProps) {
   }, []);
 
   // ── Event handlers ──────────────────────────────────────────
-
-  useCalendarEventRefresh(refreshEvents);
 
   const handleCopyEventToDate = useCallback(
     async (event: CalendarEvent, targetDay: Date) => {
@@ -970,10 +966,10 @@ export function MobileDayView({ backgroundUrl }: MobileDayViewProps) {
                 <p className="text-sm font-semibold text-gray-800 dark:text-gray-100">
                   Events
                 </p>
-                <p className="text-xs text-gray-400 dark:text-gray-500">
+                <p role="status" className="text-xs text-gray-400 dark:text-gray-500">
                   {dayEvents.length > 0
                     ? `${dayEvents.length} event${dayEvents.length > 1 ? 's' : ''}`
-                    : "No events for this day"}
+                    : loading ? "Loading events…" : "No events for this day"}
                 </p>
               </div>
               <button
@@ -996,7 +992,7 @@ export function MobileDayView({ backgroundUrl }: MobileDayViewProps) {
                     />
                   ))}
                 </div>
-              ) : (
+              ) : !loading && (
                 <div className="h-full flex flex-col items-center justify-center text-center px-6">
                   <p className="text-sm text-gray-400 dark:text-gray-500">
                     No events for this day.

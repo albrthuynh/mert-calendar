@@ -4,12 +4,14 @@ import { useCallback, useLayoutEffect, useRef, useState, type Dispatch, type Set
 import { fetchEventsForRange } from "@/lib/calendarDataCache";
 import { readSavedEvents } from "@/lib/persistentEventCache";
 import { useCalendarCacheUserId } from "../context/CalendarCacheContext";
+import { useCalendarEventRefresh } from "./useCalendarEventRefresh";
 import type { CalendarEvent } from "@/types/calendar";
 
 export function useCalendarEvents(start: string, end: string, setEvents: Dispatch<SetStateAction<CalendarEvent[]>>) {
   const userId = useCalendarCacheUserId();
   const [loading, setLoading] = useState(false);
   const requestSequence = useRef({ value: 0 });
+  const initialRead = useRef<Promise<void> | null>(null);
 
   const refreshEvents = useCallback(async (options?: { force?: boolean }) => {
     const sequence = ++requestSequence.current.value;
@@ -24,7 +26,7 @@ export function useCalendarEvents(start: string, end: string, setEvents: Dispatc
     // eslint-disable-next-line react-hooks/set-state-in-effect -- Match the loading indicator to the browser snapshot before paint.
     setLoading(savedEvents === undefined);
     let disposed = false;
-    void refreshEvents({ force: true }).catch(() => {
+    initialRead.current = refreshEvents({ force: true }).catch(() => {
       // Keep the saved schedule visible if revalidation fails.
     }).finally(() => {
       if (!disposed) setLoading(false);
@@ -35,6 +37,8 @@ export function useCalendarEvents(start: string, end: string, setEvents: Dispatc
       requests.value++;
     };
   }, [start, end, userId, refreshEvents, setEvents]);
+
+  useCalendarEventRefresh(refreshEvents, initialRead);
 
   return { loading, refreshEvents };
 }

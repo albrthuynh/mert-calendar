@@ -13,20 +13,12 @@ import {
 } from "date-fns";
 import { ChevronLeft, ChevronRight, ListTodo } from "lucide-react";
 import { TimeGrid } from "./TimeGrid";
-import { RecurringEventMoveModal } from "./RecurringEventMoveModal";
-import { RecurringEventDeleteModal } from "./RecurringEventDeleteModal";
-import { EventFormModal } from "./EventFormModal";
-import { EventDetailPopover } from "./EventDetailPopover";
-import { EventSidebar } from "./EventSidebar";
 import { TodoSection } from "./TodoSection";
 import { TodoSidebar } from "./TodoSidebar";
 import { ViewToggle, type ViewMode } from "./ViewToggle";
 import { CalendarEvent, ImportantDay, Todo } from "@/types/calendar";
 import { ImportantDayLabel } from "./ImportantDayLabel";
-import {
-  ImportantDayEditorPopover,
-  type ImportantDaySavePayload,
-} from "./ImportantDayEditorPopover";
+import type { ImportantDaySavePayload } from "./ImportantDayEditorPopover";
 import { HOUR_HEIGHT } from "@/lib/calendarConstants";
 import { fireCelebrationConfetti } from "@/lib/confetti";
 import { buildEventCopyPayload } from "@/lib/eventCopy";
@@ -47,8 +39,15 @@ import { useNotificationPreferences } from "../context/NotificationPreferencesCo
 import { useEventReminderScheduler } from "../hooks/useEventReminderScheduler";
 import { useTodoReminderScheduler } from "../hooks/useTodoReminderScheduler";
 import { useCalendarEvents } from "../hooks/useCalendarEvents";
-import { useCalendarEventRefresh } from "../hooks/useCalendarEventRefresh";
 import { useLiveNow } from "../hooks/useLiveNow";
+import {
+  EventDetailPopover,
+  EventFormModal,
+  EventSidebar,
+  ImportantDayEditorPopover,
+  RecurringEventDeleteModal,
+  RecurringEventMoveModal,
+} from "./CalendarDialogs";
 
 export { HOUR_HEIGHT };
 
@@ -389,8 +388,6 @@ export function WeekView({ onViewChange, backgroundUrl }: WeekViewProps = {}) {
     },
     []
   );
-
-  useCalendarEventRefresh(refreshEvents);
 
   const handleCopyEventToDate = useCallback(
     async (event: CalendarEvent, targetDay: Date) => {

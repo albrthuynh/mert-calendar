@@ -1,5 +1,5 @@
 /** @jest-environment jsdom */
-import { act, createElement } from "react";
+import { act, createElement, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import { useCalendarEventRefresh } from "@/app/hooks/useCalendarEventRefresh";
 import { eventsVersionChanged, invalidateEventsCache } from "@/lib/calendarDataCache";
@@ -9,8 +9,8 @@ jest.mock("@/lib/calendarDataCache", () => ({
   invalidateEventsCache: jest.fn(),
 }));
 
-function Calendar({ refresh }: { refresh: () => Promise<void> }) {
-  useCalendarEventRefresh(refresh);
+function Calendar({ refresh, initialRead }: { refresh: () => Promise<void>; initialRead?: Promise<void> }) {
+  useCalendarEventRefresh(refresh, useRef(initialRead ?? null));
   return null;
 }
 
@@ -38,9 +38,27 @@ describe("calendar background refresh", () => {
     jest.useRealTimers();
   });
 
-  async function mount() {
-    await act(async () => root.render(createElement(Calendar, { refresh })));
+  async function mount(initialRead?: Promise<void>) {
+    await act(async () => root.render(createElement(Calendar, { refresh, initialRead })));
   }
+
+  it("waits for the visible range before checking for remote changes", async () => {
+    let finishInitialRead!: () => void;
+    const initialRead = new Promise<void>((resolve) => { finishInitialRead = resolve; });
+    (eventsVersionChanged as jest.Mock).mockResolvedValueOnce(true);
+
+    await mount(initialRead);
+    await act(async () => window.dispatchEvent(new Event("pointerdown")));
+    await act(async () => jest.advanceTimersByTime(60_000));
+    expect(eventsVersionChanged).not.toHaveBeenCalled();
+
+    await act(async () => window.dispatchEvent(new Event("mert-calendar:events-updated")));
+    expect(refresh).toHaveBeenCalledTimes(1);
+
+    await act(async () => finishInitialRead());
+    expect(eventsVersionChanged).toHaveBeenCalledTimes(1);
+    expect(refresh).toHaveBeenCalledTimes(2);
+  });
 
   it("checks once a minute, then stops when unattended and resumes on activity", async () => {
     await mount();
