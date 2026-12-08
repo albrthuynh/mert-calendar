@@ -11,6 +11,7 @@ import {
 import { CalendarPlus, ListPlus } from "lucide-react";
 import { type CalendarEvent, type Todo } from "@/types/calendar";
 import { getEventsForDay } from "@/lib/calendarEventGrouping";
+import { formatCalendarClock } from "@/lib/calendarClock";
 import { TodoItem } from "./TodoItem";
 import { useLiveNow } from "../hooks/useLiveNow";
 
@@ -308,7 +309,7 @@ export function MobileWeekAgenda({
               className="absolute right-1 text-[9px] font-medium tabular-nums text-slate-600 dark:text-slate-400"
               style={{ top: hour * MOBILE_HOUR_HEIGHT + 3 }}
             >
-              {String(hour).padStart(2, "0")}:00
+              {formatCalendarClock(hour)}
             </span>
           ))}
         </div>

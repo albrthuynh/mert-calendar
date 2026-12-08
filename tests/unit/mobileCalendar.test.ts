@@ -59,8 +59,11 @@ describe("mobile calendar", () => {
 
     await changeNativeInput(start, "14:30");
     expect(end.value).toBe("15:30");
+    expect(start.parentElement?.textContent).toBe("2:30 PM");
+    expect(end.parentElement?.textContent).toBe("3:30 PM");
     await changeNativeInput(end, "16:00");
     expect(end.value).toBe("16:00");
+    expect(end.parentElement?.textContent).toBe("4 PM");
     await changeNativeInput(start, "23:30");
     expect(end.value).toBe("23:59");
   });
@@ -137,6 +140,11 @@ describe("mobile calendar", () => {
     expect(dayHeaders).toHaveLength(7);
     expect(dayHeaders[0].getAttribute("aria-label")).toBe("Monday, December 7");
     expect(dayHeaders[6].getAttribute("aria-label")).toBe("Sunday, December 13");
+    const hourLabels = Array.from(week.querySelectorAll("div[aria-hidden='true'] > span"), (label) => label.textContent);
+    expect(hourLabels[0]).toBe("12 AM");
+    expect(hourLabels[1]).toBe("1 AM");
+    expect(hourLabels[12]).toBe("12 PM");
+    expect(hourLabels[13]).toBe("1 PM");
 
     const event = week.querySelector<HTMLButtonElement>('button[aria-label^="Sunday review"]')!;
     await act(async () => event.click());

@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Link, Trash2, X } from "lucide-react";
 import { CalendarEvent } from "@/types/calendar";
+import { formatCalendarClock } from "@/lib/calendarClock";
 import { ColorPicker } from "./ColorPicker";
 import { RecurrenceSelector } from "./RecurrenceSelector";
 import { DesktopDateTimeInput } from "./DesktopDateTimeInput";
@@ -34,6 +35,28 @@ function suggestSameDayEnd(start: Date): Date {
     end.setHours(start.getHours() + 1);
   }
   return end;
+}
+
+function MobileTimeInput({ id, value, onChange }: {
+  id: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const [hours, minutes] = value.split(":").map(Number);
+
+  return (
+    <span className={`${MOBILE_SCHEDULE_INPUT} relative focus-within:ring-2 focus-within:ring-blue-500`}>
+      <span aria-hidden="true">{value ? formatCalendarClock(hours, minutes) : "Choose time"}</span>
+      <input
+        id={id}
+        type="time"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className="absolute inset-0 size-full cursor-pointer opacity-0"
+        required
+      />
+    </span>
+  );
 }
 
 export function EventFormModal({
@@ -295,24 +318,18 @@ export function EventFormModal({
               </label>
               <label htmlFor={startTimeInputId} className="min-w-0 space-y-1">
                 <span className="block text-xs font-medium text-gray-600 dark:text-gray-300">Start time</span>
-                <input
+                <MobileTimeInput
                   id={startTimeInputId}
-                  type="time"
                   value={startClockTime}
-                  onChange={(e) => handleMobileStartChange(e.target.value)}
-                  className={MOBILE_SCHEDULE_INPUT}
-                  required
+                  onChange={handleMobileStartChange}
                 />
               </label>
               <label htmlFor={endTimeInputId} className="min-w-0 space-y-1">
                 <span className="block text-xs font-medium text-gray-600 dark:text-gray-300">End time</span>
-                <input
+                <MobileTimeInput
                   id={endTimeInputId}
-                  type="time"
                   value={endClockTime}
-                  onChange={(e) => setEndTime(`${startDate}T${e.target.value}`)}
-                  className={MOBILE_SCHEDULE_INPUT}
-                  required
+                  onChange={(clockTime) => setEndTime(`${startDate}T${clockTime}`)}
                 />
               </label>
             </div>
