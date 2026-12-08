@@ -124,7 +124,7 @@ export function MobileDayView({ backgroundUrl }: MobileDayViewProps) {
   const [todos, setTodos] = useState<Todo[]>([]);
   const [importantDays, setImportantDays] = useState<ImportantDay[]>([]);
   const [activeTab, setActiveTab] = useState<MobileTab>("events");
-  const [calendarMode, setCalendarMode] = useState<MobileCalendarMode>("day");
+  const [calendarMode, setCalendarMode] = useState<MobileCalendarMode>("week");
 
   // Modal / popover / sidebar state
   const [showEventModal, setShowEventModal] = useState(false);
