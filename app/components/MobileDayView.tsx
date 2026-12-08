@@ -151,6 +151,7 @@ export function MobileDayView({ backgroundUrl }: MobileDayViewProps) {
 
   const weekStartsOn = calendarMode === "week" ? 1 : 0;
   const weekStart = startOfWeek(currentDay, { weekStartsOn });
+  const weekEnd = addDays(weekStart, 6);
   const weekDays = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
   const mobileMonthStart = startOfMonth(currentDay);
   const mobileMonthDays = getMobileMonthDays(mobileMonthStart);
@@ -218,6 +219,11 @@ export function MobileDayView({ backgroundUrl }: MobileDayViewProps) {
     setCurrentDay(startOfDay(day));
   }, []);
 
+  const openDay = useCallback((day: Date) => {
+    selectDay(day);
+    setCalendarMode("day");
+  }, [selectDay]);
+
   const handleDatePicked = useCallback(
     (value: string) => {
       const [yearText, monthText, dayText] = value.split("-");
@@ -231,14 +237,9 @@ export function MobileDayView({ backgroundUrl }: MobileDayViewProps) {
     []
   );
 
-  const handleAddEvent = useCallback((day: Date) => {
+  const handleAddEvent = useCallback((day: Date, startTime?: Date) => {
     setCurrentDay(startOfDay(day));
-    const hasRequestedTime =
-      day.getHours() !== 0 ||
-      day.getMinutes() !== 0 ||
-      day.getSeconds() !== 0 ||
-      day.getMilliseconds() !== 0;
-    setCreateDate(hasRequestedTime ? day : defaultEventStartForDay(day));
+    setCreateDate(startTime ?? defaultEventStartForDay(day));
     setEditingEvent(undefined);
     setPopoverEvent(null);
     setShowEventSidebar(false);
@@ -612,7 +613,7 @@ export function MobileDayView({ backgroundUrl }: MobileDayViewProps) {
             <ChevronLeft className="h-4 w-4 text-gray-600 dark:text-gray-400" />
           </button>
           <span className="text-sm font-semibold text-gray-800 dark:text-gray-100">
-            {format(weekStart, "MMMM yyyy")}
+            {format(weekStart, "MMM d")}–{format(weekEnd, isSameMonth(weekStart, weekEnd) ? "d, yyyy" : "MMM d, yyyy")}
           </span>
           <button
             type="button"
@@ -736,48 +737,46 @@ export function MobileDayView({ backgroundUrl }: MobileDayViewProps) {
 
       {/* Current Day Header */}
       <div className="flex items-center justify-between gap-3 px-4 py-2.5 border-b border-gray-200 dark:border-gray-700 shrink-0 calendar-surface">
-        <div className="flex flex-col">
-          <span className="text-sm font-semibold text-gray-800 dark:text-gray-100">
-            {calendarMode === "week"
-              ? `${format(weekStart, "MMM d")} – ${format(addDays(weekStart, 6), "MMM d")}`
-              : format(currentDay, "EEEE")}
-          </span>
-          <span className="text-xs text-gray-500 dark:text-gray-400">
-            {calendarMode === "week"
-              ? "Swipe across the week · scroll for time"
-              : format(currentDay, "MMMM d, yyyy")}
-          </span>
-          {calendarMode !== "week" && (selectedImportantLabel ? (
-            <button
-              type="button"
-              onClick={(e) =>
-                setImportantDayEditor({
-                  day: currentDay,
-                  anchorRect: e.currentTarget.getBoundingClientRect(),
-                })
-              }
-              className="mt-1 inline-flex max-w-[17rem] items-center gap-1 rounded-md bg-blue-100 px-2 py-0.5 text-[11px] font-medium text-blue-700 dark:bg-blue-900/40 dark:text-blue-300"
-              title="Edit important day"
-            >
-              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-blue-500 dark:bg-blue-300" />
-              <span className="truncate">Important: {selectedImportantLabel}</span>
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={(e) =>
-                setImportantDayEditor({
-                  day: currentDay,
-                  anchorRect: e.currentTarget.getBoundingClientRect(),
-                })
-              }
-              className="mt-1 inline-flex w-fit items-center rounded-md px-1.5 py-0.5 text-[11px] font-medium text-blue-600 hover:bg-blue-50 dark:text-blue-300 dark:hover:bg-blue-900/30"
-            >
-              Mark important
-            </button>
-          ))}
-        </div>
-        <div className="flex flex-wrap items-center justify-end gap-2">
+        {calendarMode !== "week" && (
+          <div className="flex flex-col">
+            <span className="text-sm font-semibold text-gray-800 dark:text-gray-100">
+              {format(currentDay, "EEEE")}
+            </span>
+            <span className="text-xs text-gray-500 dark:text-gray-400">
+              {format(currentDay, "MMMM d, yyyy")}
+            </span>
+            {selectedImportantLabel ? (
+              <button
+                type="button"
+                onClick={(e) =>
+                  setImportantDayEditor({
+                    day: currentDay,
+                    anchorRect: e.currentTarget.getBoundingClientRect(),
+                  })
+                }
+                className="mt-1 inline-flex max-w-[17rem] items-center gap-1 rounded-md bg-blue-100 px-2 py-0.5 text-[11px] font-medium text-blue-700 dark:bg-blue-900/40 dark:text-blue-300"
+                title="Edit important day"
+              >
+                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-blue-500 dark:bg-blue-300" />
+                <span className="truncate">Important: {selectedImportantLabel}</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={(e) =>
+                  setImportantDayEditor({
+                    day: currentDay,
+                    anchorRect: e.currentTarget.getBoundingClientRect(),
+                  })
+                }
+                className="mt-1 inline-flex w-fit items-center rounded-md px-1.5 py-0.5 text-[11px] font-medium text-blue-600 hover:bg-blue-50 dark:text-blue-300 dark:hover:bg-blue-900/30"
+              >
+                Mark important
+              </button>
+            )}
+          </div>
+        )}
+        <div className={`flex flex-wrap items-center gap-2 ${calendarMode === "week" ? "w-full justify-between" : "justify-end"}`}>
           <div className="inline-flex rounded-lg bg-gray-100 p-0.5 dark:bg-gray-800">
             <button
               type="button"
@@ -841,19 +840,12 @@ export function MobileDayView({ backgroundUrl }: MobileDayViewProps) {
       <div
         className={`px-4 pt-3 pb-2 border-b border-gray-200 dark:border-gray-800 shrink-0 ${overBackgroundClass}`}
       >
-        <div className="flex items-center justify-between mb-2">
-          <div className="flex items-center gap-2 text-xs text-gray-400 dark:text-gray-500">
-            <CalendarIcon className="w-3.5 h-3.5" />
-            <span>
-              {calendarMode === "week"
-                ? `${format(weekStart, "MMM d")} – ${format(
-                    addDays(weekStart, 6),
-                    "MMM d"
-                  )}`
-                : format(currentDay, "EEEE, MMMM d")}
-            </span>
+        {calendarMode !== "week" && (
+          <div className="mb-2 flex items-center gap-2 text-xs text-gray-400 dark:text-gray-500">
+            <CalendarIcon className="size-3.5" />
+            <span>{format(currentDay, "EEEE, MMMM d")}</span>
           </div>
-        </div>
+        )}
         <div className="inline-flex bg-gray-100 dark:bg-gray-800 rounded-full p-0.5">
           <button
             type="button"
@@ -891,6 +883,7 @@ export function MobileDayView({ backgroundUrl }: MobileDayViewProps) {
             activeTab={activeTab}
             hasBackground={!!backgroundUrl}
             onSelectDay={selectDay}
+            onOpenDay={openDay}
             onAddEvent={handleAddEvent}
             onAddTodo={handleAddTodo}
             onEventClick={handleEventClick}
@@ -1027,6 +1020,7 @@ export function MobileDayView({ backgroundUrl }: MobileDayViewProps) {
       {/* Create / Edit event modal (slot click or edit from popover) */}
       {showEventModal && (
         <EventFormModal
+          singleDay
           initialStartTime={createDate}
           event={editingEvent}
           onClose={() => {

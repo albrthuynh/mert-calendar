@@ -8,9 +8,12 @@ import { RecurrenceSelector } from "./RecurrenceSelector";
 import { DesktopDateTimeInput } from "./DesktopDateTimeInput";
 import { getRecurrenceEndDateInputValue } from "@/lib/eventRecurrenceLabel";
 
+const MOBILE_SCHEDULE_INPUT = "block min-w-0 w-full rounded-lg border border-gray-300 bg-white px-2.5 py-2 text-base text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100";
+
 interface EventFormModalProps {
   initialDate?: Date;
   initialStartTime?: Date;
+  singleDay?: boolean;
   event?: CalendarEvent;
   onClose: () => void;
   onSave: (event: CalendarEvent) => void;
@@ -23,9 +26,20 @@ function toLocalDatetimeValue(date: Date): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
+function suggestSameDayEnd(start: Date): Date {
+  const end = new Date(start);
+  if (start.getHours() === 23) {
+    end.setHours(23, 59, 0, 0);
+  } else {
+    end.setHours(start.getHours() + 1);
+  }
+  return end;
+}
+
 export function EventFormModal({
   initialDate,
   initialStartTime,
+  singleDay = false,
   event,
   onClose,
   onSave,
@@ -36,6 +50,7 @@ export function EventFormModal({
   const canChooseRecurringEditScope = Boolean(
     isEditing && event?.isRecurringInstance && event?.recurrenceRule
   );
+  const dateInputId = useId();
   const startTimeInputId = useId();
   const endTimeInputId = useId();
   const recurrenceEndDateInputId = useId();
@@ -45,7 +60,9 @@ export function EventFormModal({
   const titleInputRef = useRef<HTMLInputElement>(null);
 
   const defaultStart = initialStartTime ?? initialDate ?? new Date();
-  const defaultEnd = new Date(defaultStart.getTime() + 60 * 60 * 1000);
+  const defaultEnd = singleDay
+    ? suggestSameDayEnd(defaultStart)
+    : new Date(defaultStart.getTime() + 60 * 60 * 1000);
 
   const [title, setTitle] = useState(event?.title ?? "");
   const [description, setDescription] = useState(event?.description ?? "");
@@ -70,6 +87,23 @@ export function EventFormModal({
   });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+
+  const [startDate, startClockTime] = startTime.split("T");
+  const [, endClockTime] = endTime.split("T");
+
+  const handleDateChange = (date: string) => {
+    setStartTime(`${date}T${startClockTime}`);
+    setEndTime(`${date}T${endClockTime}`);
+  };
+
+  const handleMobileStartChange = (clockTime: string) => {
+    const nextStartTime = `${startDate}T${clockTime}`;
+    setStartTime(nextStartTime);
+    const nextStart = new Date(nextStartTime);
+    if (!isEditing && Number.isFinite(nextStart.getTime())) {
+      setEndTime(toLocalDatetimeValue(suggestSameDayEnd(nextStart)));
+    }
+  };
 
   const parseResponseBody = async (res: Response) => {
     const text = await res.text();
@@ -100,7 +134,13 @@ export function EventFormModal({
       setError("Title is required.");
       return;
     }
-    if (new Date(startTime) >= new Date(endTime)) {
+    const eventStart = new Date(startTime);
+    const eventEnd = new Date(endTime);
+    if (!Number.isFinite(eventStart.getTime()) || !Number.isFinite(eventEnd.getTime())) {
+      setError("Choose a valid date, start time, and end time.");
+      return;
+    }
+    if (eventStart >= eventEnd) {
       setError("End time must be after start time.");
       return;
     }
@@ -138,8 +178,8 @@ export function EventFormModal({
         title: title.trim(),
         description: description.trim() || null,
         link: link.trim() || null,
-        startTime: new Date(startTime).toISOString(),
-        endTime: new Date(endTime).toISOString(),
+        startTime: eventStart.toISOString(),
+        endTime: eventEnd.toISOString(),
         color,
         allDay: event?.allDay ?? false,
         recurrenceRule: savedRecurrenceRule || null,
@@ -240,47 +280,58 @@ export function EventFormModal({
             />
           </div>
 
-          {/* Start / End times */}
-          <div className="flex flex-col gap-2">
-            <div className="flex items-center gap-3">
-              <label
-                htmlFor={startTimeInputId}
-                className="text-xs font-medium text-gray-500 dark:text-gray-400 w-12"
-              >
-                Start
+          {singleDay ? (
+            <div className="grid grid-cols-2 gap-x-3 gap-y-2.5">
+              <label htmlFor={dateInputId} className="col-span-2 min-w-0 space-y-1">
+                <span className="block text-xs font-medium text-gray-600 dark:text-gray-300">Date</span>
+                <input
+                  id={dateInputId}
+                  type="date"
+                  value={startDate}
+                  onChange={(e) => handleDateChange(e.target.value)}
+                  className={MOBILE_SCHEDULE_INPUT}
+                  required
+                />
               </label>
-              <input
-                type="datetime-local"
-                value={startTime}
-                onChange={(e) => setStartTime(e.target.value)}
-                className="flex-1 border border-gray-300 dark:border-gray-600 rounded-lg px-3 py-1.5 text-sm text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500 md:hidden"
-              />
-              <DesktopDateTimeInput
-                id={startTimeInputId}
-                value={startTime}
-                onChange={setStartTime}
-              />
-            </div>
-            <div className="flex items-center gap-3">
-              <label
-                htmlFor={endTimeInputId}
-                className="text-xs font-medium text-gray-500 dark:text-gray-400 w-12"
-              >
-                End
+              <label htmlFor={startTimeInputId} className="min-w-0 space-y-1">
+                <span className="block text-xs font-medium text-gray-600 dark:text-gray-300">Start time</span>
+                <input
+                  id={startTimeInputId}
+                  type="time"
+                  value={startClockTime}
+                  onChange={(e) => handleMobileStartChange(e.target.value)}
+                  className={MOBILE_SCHEDULE_INPUT}
+                  required
+                />
               </label>
-              <input
-                type="datetime-local"
-                value={endTime}
-                onChange={(e) => setEndTime(e.target.value)}
-                className="flex-1 border border-gray-300 dark:border-gray-600 rounded-lg px-3 py-1.5 text-sm text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500 md:hidden"
-              />
-              <DesktopDateTimeInput
-                id={endTimeInputId}
-                value={endTime}
-                onChange={setEndTime}
-              />
+              <label htmlFor={endTimeInputId} className="min-w-0 space-y-1">
+                <span className="block text-xs font-medium text-gray-600 dark:text-gray-300">End time</span>
+                <input
+                  id={endTimeInputId}
+                  type="time"
+                  value={endClockTime}
+                  onChange={(e) => setEndTime(`${startDate}T${e.target.value}`)}
+                  className={MOBILE_SCHEDULE_INPUT}
+                  required
+                />
+              </label>
             </div>
-          </div>
+          ) : (
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center gap-3">
+                <label htmlFor={startTimeInputId} className="w-12 text-xs font-medium text-gray-500 dark:text-gray-400">
+                  Start
+                </label>
+                <DesktopDateTimeInput id={startTimeInputId} value={startTime} onChange={setStartTime} />
+              </div>
+              <div className="flex items-center gap-3">
+                <label htmlFor={endTimeInputId} className="w-12 text-xs font-medium text-gray-500 dark:text-gray-400">
+                  End
+                </label>
+                <DesktopDateTimeInput id={endTimeInputId} value={endTime} onChange={setEndTime} />
+              </div>
+            </div>
+          )}
 
           {/* Description */}
           <textarea
