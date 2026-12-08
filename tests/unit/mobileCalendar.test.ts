@@ -1,9 +1,12 @@
 /** @jest-environment jsdom */
 
-import { act, createElement } from "react";
+import { act, createElement, Suspense } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { EventFormModal } from "@/app/components/EventFormModal";
+import { MobileDayView } from "@/app/components/MobileDayView";
 import { MobileWeekAgenda } from "@/app/components/MobileWeekAgenda";
+import { GoogleCalendarConnectionProvider } from "@/app/context/GoogleCalendarConnectionContext";
+import { NotificationPreferencesProvider } from "@/app/context/NotificationPreferencesContext";
 import type { CalendarEvent } from "@/types/calendar";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -47,6 +50,49 @@ describe("mobile calendar", () => {
       input.dispatchEvent(new Event("input", { bubbles: true }));
     });
   }
+
+  it("opens event details and editing on the first click without showing the calendar fallback", async () => {
+    const eventStart = new Date();
+    eventStart.setHours(10, 0, 0, 0);
+    const eventEnd = new Date(eventStart);
+    eventEnd.setHours(11);
+    const event = {
+      ...sundayEvent,
+      title: "Calendar review",
+      startTime: eventStart.toISOString(),
+      endTime: eventEnd.toISOString(),
+    };
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = jest.fn(async (url: string) => {
+      const path = String(url);
+      if (path.startsWith("/api/events?")) return { ok: true, json: async () => [event] };
+      if (path === "/api/events/version") return { ok: true, json: async () => ({ version: "1" }) };
+      if (path.startsWith("/api/user/") || path.startsWith("/api/google-calendar/")) {
+        return { ok: true, json: async () => ({ connected: false, notificationsEnabled: false }) };
+      }
+      return { ok: true, json: async () => [] };
+    }) as jest.Mock;
+
+    try {
+      await act(async () => root.render(createElement(Suspense, {
+        fallback: createElement("p", null, "Opening calendar…"),
+      }, createElement(NotificationPreferencesProvider, null,
+        createElement(GoogleCalendarConnectionProvider, null, createElement(MobileDayView)),
+      ))));
+
+      const eventButton = container.querySelector<HTMLButtonElement>('button[aria-label^="Calendar review"]')!;
+      act(() => eventButton.click());
+      expect(container.textContent).not.toContain("Opening calendar…");
+      expect(container.querySelector('[role="dialog"] h3')?.textContent).toBe(event.title);
+
+      const editButton = container.querySelector<HTMLButtonElement>('button[title="Edit"]')!;
+      act(() => editButton.click());
+      expect(container.textContent).not.toContain("Opening calendar…");
+      expect(container.querySelector('form input')?.getAttribute("value")).toBe(event.title);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
 
   it("moves a new event's end an hour past the native start and lets the user adjust it", async () => {
     await act(async () => root.render(createElement(EventFormModal, {
