@@ -29,6 +29,54 @@ body {
   box-sizing: border-box;
 }
 
+.calendar-opening {
+  --opening-accent: #426fa8;
+  background-image: radial-gradient(ellipse 18rem 14rem at 50% 44%, color-mix(in srgb, var(--opening-accent) 9%, transparent), transparent);
+}
+
+.dark .calendar-opening {
+  --opening-accent: #8db9ee;
+}
+
+.calendar-opening-mark {
+  background: color-mix(in srgb, var(--opening-accent) 9%, var(--background));
+  border: 1px solid color-mix(in srgb, var(--opening-accent) 25%, transparent);
+  box-shadow:
+    0 0 0 6px color-mix(in srgb, var(--opening-accent) 5%, transparent),
+    inset 0 1px 0 color-mix(in srgb, white 23%, transparent);
+}
+
+.calendar-opening-title {
+  font-family: ui-rounded, "Avenir Next", var(--font-sans);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .calendar-opening-logo {
+    animation: calendar-opening-spin 2.6s cubic-bezier(0.65, 0, 0.25, 1) infinite;
+  }
+
+  .calendar-opening-copy {
+    animation: calendar-opening-reveal 360ms ease-out both;
+  }
+}
+
+@keyframes calendar-opening-spin {
+  0%, 15% {
+    transform: rotate(0turn);
+  }
+
+  85%, 100% {
+    transform: rotate(1turn);
+  }
+}
+
+@keyframes calendar-opening-reveal {
+  from {
+    opacity: 0.6;
+    transform: translateY(4px);
+  }
+}
+
 .month-event {
   background: color-mix(in srgb, var(--event-color) 10%, white);
 }

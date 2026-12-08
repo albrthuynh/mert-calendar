@@ -1,8 +1,9 @@
 import { NextRequest } from "next/server";
 import proxy from "@/proxy";
 import { consumeRateLimit } from "@/lib/security/rateLimit";
+import { auth } from "@/lib/auth";
 
-jest.mock("@/lib/auth", () => ({ auth: (handler: unknown) => handler }));
+jest.mock("@/lib/auth", () => ({ auth: jest.fn((handler: unknown) => handler) }));
 jest.mock("@/lib/security/rateLimit", () => ({ consumeRateLimit: jest.fn() }));
 
 beforeEach(() => {
@@ -44,4 +45,15 @@ it("generates unique page nonces and forwards the policy to rendering", async ()
   expect(policy).toContain("'strict-dynamic'");
   expect(policy).not.toBe(second?.headers.get("Content-Security-Policy"));
   expect(first?.headers.get("x-middleware-request-x-nonce")).toBeTruthy();
+});
+
+it("forwards a calendar launch to its page without waiting on database authentication in Proxy", async () => {
+  const response = await proxy(new NextRequest("https://calendar.example/calendar", {
+    headers: { cookie: "authjs.session-token=existing-session" },
+  }));
+  expect(response?.headers.get("x-middleware-next")).toBe("1");
+  expect(response?.headers.get("x-middleware-request-cookie")).toBe("authjs.session-token=existing-session");
+  expect(response?.headers.get("Cache-Control")).toBe("private, no-store");
+  expect(auth).not.toHaveBeenCalled();
+  expect(consumeRateLimit).not.toHaveBeenCalled();
 });

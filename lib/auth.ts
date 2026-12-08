@@ -6,7 +6,6 @@ import { encryptAccountTokens } from "@/lib/security/tokenEncryption";
 import { prisma } from "./prisma";
 import { authConfig } from "@/auth.config";
 import type { Account, User } from "next-auth";
-import { ensureGoogleCalendarWatches } from "@/lib/googleCalendar";
 
 const GOOGLE_CALENDAR_SCOPE = "https://www.googleapis.com/auth/calendar.events";
 const SESSION_MAX_AGE_SECONDS = 30 * 24 * 60 * 60;
@@ -48,9 +47,12 @@ async function persistGoogleCalendarConsent(
       where: { id: user.id },
       data: { googleCalendarSyncEnabled: true },
     });
-    await ensureGoogleCalendarWatches(user.id).catch((error) => {
+    try {
+      const { ensureGoogleCalendarWatches } = await import("@/lib/googleCalendar");
+      await ensureGoogleCalendarWatches(user.id);
+    } catch (error) {
       logSecurityError("Google Calendar watch setup failed", error);
-    });
+    }
   }
 }
 
