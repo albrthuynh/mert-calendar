@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
+import { CalendarLoadingScreen } from "./CalendarLoadingScreen";
 import { MobileDayView } from "./MobileDayView";
 import { type ViewMode } from "./ViewToggle";
 import { useCalendarPreferences } from "../context/CalendarPreferencesContext";
@@ -12,11 +13,7 @@ const MonthView = dynamic(() => import("./MonthView").then((module) => module.Mo
 const DESKTOP_QUERY = "(min-width: 768px)";
 
 function CalendarViewLoading() {
-  return (
-    <div role="status" className="grid flex-1 place-items-center text-sm text-gray-500 dark:text-gray-400">
-      Loading calendar…
-    </div>
-  );
+  return <CalendarLoadingScreen className="flex-1" />;
 }
 
 function useIsDesktop() {
@@ -36,7 +33,7 @@ function useIsDesktop() {
 
 export function CalendarView() {
   const [view, setView] = useState<ViewMode>("week");
-  const { backgroundUrl } = useCalendarPreferences();
+  const { backgroundUrl, loading: loadingPreferences } = useCalendarPreferences();
   const isDesktop = useIsDesktop();
 
   if (isDesktop === null) {
@@ -50,15 +47,20 @@ export function CalendarView() {
           <MonthView
             onViewChange={setView}
             backgroundUrl={backgroundUrl ?? undefined}
+            loadingAppearance={loadingPreferences}
           />
         ) : (
           <WeekView
             onViewChange={setView}
             backgroundUrl={backgroundUrl ?? undefined}
+            loadingAppearance={loadingPreferences}
           />
         )
       ) : (
-        <MobileDayView backgroundUrl={backgroundUrl ?? undefined} />
+        <MobileDayView
+          backgroundUrl={backgroundUrl ?? undefined}
+          loadingAppearance={loadingPreferences}
+        />
       )}
     </div>
   );

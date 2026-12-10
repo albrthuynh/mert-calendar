@@ -1,5 +1,7 @@
 "use client";
 
+import { CalendarLoadingScreen } from "./CalendarLoadingScreen";
+
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import {
   startOfWeek,
@@ -63,9 +65,10 @@ function getWeekLabel(weekStart: Date, weekEnd: Date): string {
 interface WeekViewProps {
   onViewChange?: (view: ViewMode) => void;
   backgroundUrl?: string;
+  loadingAppearance?: boolean;
 }
 
-export function WeekView({ onViewChange, backgroundUrl }: WeekViewProps = {}) {
+export function WeekView({ onViewChange, backgroundUrl, loadingAppearance = false }: WeekViewProps = {}) {
   const [weekStart, setWeekStart] = useState<Date>(() =>
     startOfWeek(new Date(), { weekStartsOn: 0 })
   );
@@ -749,11 +752,14 @@ export function WeekView({ onViewChange, backgroundUrl }: WeekViewProps = {}) {
       }
     : undefined;
 
+  const isOpening = loadingAppearance || loadingEvents;
+
   return (
     <div
-      className="flex flex-col flex-1 min-w-0 overflow-hidden calendar-surface min-h-0"
+      className={`relative flex flex-col flex-1 min-w-0 overflow-hidden calendar-surface min-h-0 ${isOpening ? "invisible" : ""}`}
       style={containerStyle}
     >
+      {isOpening && <CalendarLoadingScreen className="visible absolute inset-0 z-50" />}
       {/* Week navigation */}
       <div className="flex items-center gap-3 px-4 py-2.5 border-b border-gray-200 dark:border-gray-700 shrink-0 calendar-surface">
         <button
@@ -783,9 +789,6 @@ export function WeekView({ onViewChange, backgroundUrl }: WeekViewProps = {}) {
         </div>
         <h2 className="text-base font-semibold text-gray-800 dark:text-gray-100">{weekLabel}</h2>
         <div className="ml-auto flex items-center gap-2">
-          {loadingEvents && (
-            <div className="w-4 h-4 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" />
-          )}
           {onViewChange && (
             <ViewToggle currentView="week" onViewChange={onViewChange} />
           )}

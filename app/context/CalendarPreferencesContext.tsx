@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 
 export type CalendarPreferences = {
   calendarColor: string | null;
@@ -26,46 +26,41 @@ export function CalendarPreferencesProvider({ children }: { children: ReactNode 
   });
   const [loading, setLoading] = useState(true);
 
-  const refresh = async () => {
+  const requests = useRef({ version: 0 });
+
+  const setPreferences = useCallback((preferences: CalendarPreferences) => {
+    // A saved update takes precedence over any settings read already in flight.
+    requests.current.version++;
+    setPrefs(preferences);
+    setLoading(false);
+  }, []);
+
+  const refresh = useCallback(async () => {
+    const version = ++requests.current.version;
     try {
       const res = await fetch("/api/user/calendar-settings", { cache: "no-store" });
       if (!res.ok) return;
       const data = (await res.json()) as CalendarPreferences;
+      if (version !== requests.current.version) return;
       setPrefs({
         calendarColor: data.calendarColor ?? null,
         backgroundUrl: data.backgroundUrl ?? null,
         topLeftUrl: data.topLeftUrl ?? null,
       });
     } catch {
-      // ignore
+      // Keep the current appearance if the request fails.
+    } finally {
+      if (version === requests.current.version) setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    let cancelled = false;
-    const init = async () => {
-      try {
-        const res = await fetch("/api/user/calendar-settings", { cache: "no-store" });
-        if (!res.ok) return;
-        const data = (await res.json()) as CalendarPreferences;
-        if (cancelled) return;
-        setPrefs({
-          calendarColor: data.calendarColor ?? null,
-          backgroundUrl: data.backgroundUrl ?? null,
-          topLeftUrl: data.topLeftUrl ?? null,
-        });
-      } catch {
-        // ignore
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    };
-
-    init();
+    const currentRequests = requests.current;
+    void refresh();
     return () => {
-      cancelled = true;
+      currentRequests.version++;
     };
-  }, []);
+  }, [refresh]);
 
   return (
     <CalendarPreferencesContext.Provider
@@ -73,7 +68,7 @@ export function CalendarPreferencesProvider({ children }: { children: ReactNode 
         calendarColor: prefs.calendarColor,
         backgroundUrl: prefs.backgroundUrl,
         topLeftUrl: prefs.topLeftUrl,
-        setPreferences: setPrefs,
+        setPreferences,
         loading,
         refresh,
       }}

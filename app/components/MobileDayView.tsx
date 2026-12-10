@@ -1,5 +1,7 @@
 "use client";
 
+import { CalendarLoadingScreen } from "./CalendarLoadingScreen";
+
 import {
   useState,
   useEffect,
@@ -67,6 +69,7 @@ type MobileCalendarMode = "day" | "week" | "month";
 
 interface MobileDayViewProps {
   backgroundUrl?: string;
+  loadingAppearance?: boolean;
 }
 
 function defaultEventStartForDay(day: Date): Date {
@@ -118,7 +121,7 @@ function getVisibleRange(calendarMode: MobileCalendarMode, currentDay: Date) {
   };
 }
 
-export function MobileDayView({ backgroundUrl }: MobileDayViewProps) {
+export function MobileDayView({ backgroundUrl, loadingAppearance = false }: MobileDayViewProps) {
   const [currentDay, setCurrentDay] = useState<Date>(() => startOfDay(new Date()));
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [todos, setTodos] = useState<Todo[]>([]);
@@ -532,11 +535,14 @@ export function MobileDayView({ backgroundUrl }: MobileDayViewProps) {
     ? "calendar-surface-overlay"
     : "";
 
+  const isOpening = loadingAppearance || loading;
+
   return (
     <div
-      className="flex flex-col flex-1 overflow-hidden calendar-surface"
+      className={`relative flex flex-col flex-1 overflow-hidden calendar-surface ${isOpening ? "invisible" : ""}`}
       style={containerStyle}
     >
+      {isOpening && <CalendarLoadingScreen className="visible absolute inset-0 z-50" />}
       {calendarMode === "day" ? (
         <div
           className={`flex items-center gap-2 px-4 py-3 border-b border-gray-200 dark:border-gray-700 shrink-0 ${overBackgroundClass}`}
@@ -830,9 +836,6 @@ export function MobileDayView({ backgroundUrl }: MobileDayViewProps) {
           >
             Today
           </button>
-          {loading && (
-            <div className="w-4 h-4 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" />
-          )}
         </div>
       </div>
 
@@ -980,7 +983,6 @@ export function MobileDayView({ backgroundUrl }: MobileDayViewProps) {
                     <MobileEventCard
                       key={`${event.originalId}-${event.startTime}`}
                       event={event}
-                      hasBackground={!!backgroundUrl}
                       onClick={handleEventClick}
                     />
                   ))}

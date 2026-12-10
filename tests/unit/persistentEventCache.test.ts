@@ -19,13 +19,14 @@ const event: CalendarEvent = {
 function Calendar({ rangeStart = start, rangeEnd = end }: { rangeStart?: string; rangeEnd?: string }) {
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const { loading } = useCalendarEvents(rangeStart, rangeEnd, setEvents);
-  return createElement("div", null, loading ? "Loading" : "Ready", ...events.map((item) => item.title));
+  return createElement("div", null, loading ? "Loading" : "Ready", ...(loading ? [] : events.map((item) => item.title)));
 }
 
 describe("returning-user event loading", () => {
   let root: ReturnType<typeof createRoot>;
   let container: HTMLDivElement;
   let fetchMock: jest.Mock;
+  let versionMock: jest.Mock;
   const originalFetch = globalThis.fetch;
 
   beforeEach(() => {
@@ -33,7 +34,10 @@ describe("returning-user event loading", () => {
     invalidateCalendarDataCache();
     localStorage.clear();
     fetchMock = jest.fn();
-    globalThis.fetch = fetchMock;
+    versionMock = jest.fn().mockResolvedValue({ ok: true, json: async () => ({ version: "1" }) });
+    globalThis.fetch = (input, init) => input === "/api/events/version"
+      ? versionMock(input, init)
+      : fetchMock(input, init);
     container = document.createElement("div");
     root = createRoot(container);
   });
@@ -50,20 +54,35 @@ describe("returning-user event loading", () => {
     }, createElement(Calendar, { rangeStart, rangeEnd }))));
   }
 
-  it("shows persisted events while the network is pending, then replaces them with fresh events", async () => {
+  it("keeps the loading screen through sync and reveals the fresh range together", async () => {
     saveEvents("user-1", start, end, [event]);
+    let finishSync!: (response: unknown) => void;
     let finishFetch!: (response: unknown) => void;
+    versionMock.mockReturnValueOnce(new Promise((resolve) => { finishSync = resolve; }));
     fetchMock.mockReturnValue(new Promise((resolve) => { finishFetch = resolve; }));
+
     await render();
-    expect(container.textContent).toBe("ReadySaved meeting");
+    expect(container.textContent).toBe("Loading");
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    await act(async () => finishSync({ ok: true, json: async () => ({ version: "1" }) }));
+    expect(container.textContent).toBe("Loading");
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    await act(async () => finishFetch({ ok: true, json: async () => [{ ...event, title: "Updated meeting" }] }));
-    expect(container.textContent).toBe("ReadyUpdated meeting");
+
+    await act(async () => finishFetch({
+      ok: true,
+      json: async () => [
+        { ...event, title: "Updated meeting" },
+        { ...event, id: "event-2", originalId: "event-2", title: "New meeting" },
+      ],
+    }));
+    expect(container.textContent).toBe("ReadyUpdated meetingNew meeting");
     expect(readSavedEvents("user-1", start, end)?.[0].title).toBe("Updated meeting");
   });
 
   it("keeps a saved schedule visible when offline", async () => {
     saveEvents("user-1", start, end, [event]);
+    versionMock.mockRejectedValue(new Error("Offline"));
     fetchMock.mockRejectedValue(new Error("Offline"));
     await render();
     expect(container.textContent).toBe("ReadySaved meeting");
@@ -75,6 +94,7 @@ describe("returning-user event loading", () => {
     await render("user-2");
     expect(container.textContent).toBe("Loading");
     expect(readSavedEvents("user-2", start, end)).toBeUndefined();
+    fetchMock.mockRejectedValueOnce(new Error("Offline"));
     await render("user-1");
     expect(container.textContent).toBe("ReadySaved meeting");
     await render("user-2");
@@ -118,11 +138,11 @@ describe("returning-user event loading", () => {
   });
 
   it("refreshes after the first background sync, then only when its revision changes", async () => {
-    fetchMock.mockResolvedValueOnce({ ok: true, json: async () => ({ version: "1" }) });
+    versionMock.mockResolvedValueOnce({ ok: true, json: async () => ({ version: "1" }) });
     expect(await eventsVersionChanged()).toBe(true);
-    fetchMock.mockResolvedValueOnce({ ok: true, json: async () => ({ version: "1" }) });
+    versionMock.mockResolvedValueOnce({ ok: true, json: async () => ({ version: "1" }) });
     expect(await eventsVersionChanged()).toBe(false);
-    fetchMock.mockResolvedValueOnce({ ok: true, json: async () => ({ version: "2" }) });
+    versionMock.mockResolvedValueOnce({ ok: true, json: async () => ({ version: "2" }) });
     expect(await eventsVersionChanged()).toBe(true);
   });
 

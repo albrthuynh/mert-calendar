@@ -77,20 +77,24 @@ body {
   }
 }
 
-.month-event {
-  background: color-mix(in srgb, var(--event-color) 10%, white);
+.calendar-event {
+  --event-tint: 18%;
+  background-color: color-mix(in srgb, var(--event-color) var(--event-tint), var(--event-surface));
+  color: var(--calendar-event-text);
 }
 
-.month-event:hover {
-  background: color-mix(in srgb, var(--event-color) 17%, white);
+.calendar-event:hover {
+  --event-tint: 25%;
 }
 
-.dark .month-event {
-  background: color-mix(in srgb, var(--event-color) 18%, #131b2a);
+:root {
+  --event-surface: #ffffff;
+  --calendar-event-text: #000000;
 }
 
-.dark .month-event:hover {
-  background: color-mix(in srgb, var(--event-color) 27%, #131b2a);
+.dark {
+  --event-surface: #131b2a;
+  --calendar-event-text: #ffffff;
 }
 
 .job-tracker-bg {
@@ -435,6 +439,7 @@ body {
 }
 
 [data-calendar-tone="dark"] {
+  --event-surface: #131b2a;
   color-scheme: dark;
   --foreground: #ffffff;
   --calendar-event-text: #ffffff;
@@ -452,6 +457,7 @@ body {
 }
 
 [data-calendar-tone="light"] {
+  --event-surface: #ffffff;
   --foreground: #000000;
   --calendar-event-text: #000000;
   --color-gray-50: var(--calendar-custom-color);
@@ -473,12 +479,4 @@ body {
 
 [data-calendar-tone] .calendar-agenda-surface {
   background-color: var(--calendar-custom-color);
-}
-
-[data-calendar-tone] .month-event {
-  background: color-mix(in srgb, var(--event-color) 18%, var(--calendar-custom-color));
-}
-
-[data-calendar-tone] .month-event:hover {
-  background: color-mix(in srgb, var(--event-color) 27%, var(--calendar-custom-color));
 }

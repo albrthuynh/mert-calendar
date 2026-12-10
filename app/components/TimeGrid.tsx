@@ -580,7 +580,6 @@ export function TimeGrid({
                         isResizing ? resizePreview!.endTime : undefined
                       }
                       isPreview={isMoving || undefined}
-                      hasBackground={hasBackground}
                     />
                   </div>
                 );

@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect } from "react";
+import { useLayoutEffect } from "react";
 import { useCalendarPreferences } from "../context/CalendarPreferencesContext";
 import { getCalendarColorTheme } from "@/lib/calendarTheme";
 
 export function CalendarTheme() {
   const { calendarColor } = useCalendarPreferences();
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!calendarColor) return;
     const themeRoot = document.documentElement;
     const { dark } = getCalendarColorTheme(calendarColor);

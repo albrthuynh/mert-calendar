@@ -1,5 +1,7 @@
 "use client";
 
+import { CalendarLoadingScreen } from "./CalendarLoadingScreen";
+
 import { useState, useEffect, useCallback, type CSSProperties } from "react";
 import {
   startOfMonth,
@@ -47,6 +49,7 @@ import {
 interface MonthViewProps {
   onViewChange: (view: ViewMode) => void;
   backgroundUrl?: string;
+  loadingAppearance?: boolean;
 }
 
 function getCalendarDays(monthStart: Date): Date[] {
@@ -93,7 +96,7 @@ function getEventsForDay(events: CalendarEvent[], day: Date): CalendarEvent[] {
     );
 }
 
-export function MonthView({ onViewChange, backgroundUrl }: MonthViewProps) {
+export function MonthView({ onViewChange, backgroundUrl, loadingAppearance = false }: MonthViewProps) {
   const [currentMonth, setCurrentMonth] = useState<Date>(
     () => startOfMonth(new Date())
   );
@@ -448,11 +451,14 @@ export function MonthView({ onViewChange, backgroundUrl }: MonthViewProps) {
       }
     : undefined;
 
+  const isOpening = loadingAppearance || loading;
+
   return (
     <div
-      className="flex flex-col flex-1 overflow-hidden calendar-surface min-h-0"
+      className={`relative flex flex-col flex-1 overflow-hidden calendar-surface min-h-0 ${isOpening ? "invisible" : ""}`}
       style={containerStyle}
     >
+      {isOpening && <CalendarLoadingScreen className="visible absolute inset-0 z-50" />}
       {/* Navigation */}
       <div className="flex items-center gap-3 px-5 py-3 border-b border-gray-200/80 dark:border-white/[0.07] shrink-0 calendar-surface">
         <button
@@ -481,9 +487,6 @@ export function MonthView({ onViewChange, backgroundUrl }: MonthViewProps) {
           {monthLabel}
         </h2>
         <div className="ml-auto flex items-center gap-2">
-          {loading && (
-            <div className="w-4 h-4 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" />
-          )}
           <ViewToggle currentView="month" onViewChange={onViewChange} />
           <button
             onClick={() => {
@@ -660,14 +663,14 @@ export function MonthView({ onViewChange, backgroundUrl }: MonthViewProps) {
                                   e.currentTarget.getBoundingClientRect()
                                 );
                               }}
-                              className="month-event flex w-full min-w-0 items-center gap-2 rounded-md border-l-2 px-2 py-1 text-left leading-tight transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-500"
+                              className="calendar-event flex w-full min-w-0 items-center gap-2 rounded-md border-l-2 px-2 py-1 text-left leading-tight transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-500"
                               style={{
                                 "--event-color": event.color,
                                 borderLeftColor: event.color,
                               } as CSSProperties}
                             >
-                              <span className="min-w-0 flex-1 truncate text-xs font-medium text-gray-800 dark:text-gray-100">{event.title}</span>
-                              <span className="shrink-0 text-[10px] tabular-nums text-gray-500 dark:text-gray-400">{timeLabel}</span>
+                              <span className="min-w-0 flex-1 truncate text-xs font-medium">{event.title}</span>
+                              <span className="shrink-0 text-[10px] tabular-nums">{timeLabel}</span>
                             </button>
                           );
                         })}

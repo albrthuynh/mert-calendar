@@ -19,7 +19,6 @@ interface EventBlockProps {
   overrideEnd?: Date;
   /** Style as a preview (semi-transparent) during drag */
   isPreview?: boolean;
-  hasBackground?: boolean;
 }
 
 function hexToRgb(hex: string): { r: number; g: number; b: number } | null {
@@ -46,7 +45,6 @@ export function EventBlock({
   overrideStart,
   overrideEnd,
   isPreview = false,
-  hasBackground = false,
 }: EventBlockProps) {
   const start = overrideStart ?? new Date(event.startTime);
   const end = overrideEnd ?? new Date(event.endTime);
@@ -65,14 +63,6 @@ export function EventBlock({
 
   const rgb = hexToRgb(event.color);
   const isOverlapping = stackSize > 1;
-  const bgAlpha = isPreview ? 0.5 : isOverlapping ? 0.24 : 0.15;
-  const backgroundLightAlpha = isPreview ? 0.62 : isOverlapping ? 0.42 : 0.34;
-  const bgColor = rgb
-    ? `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${bgAlpha})`
-    : `${event.color}${isPreview ? "80" : "25"}`;
-  const backgroundLightColor = rgb
-    ? `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${backgroundLightAlpha})`
-    : `${event.color}${isPreview ? "9e" : "57"}`;
   const borderColor = event.color;
   const overlapShadow = rgb
     ? `inset 0 0 0 1px rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.5), 0 8px 18px rgba(15, 23, 42, 0.16)`
@@ -93,21 +83,15 @@ export function EventBlock({
 
   return (
     <div
-      className={`absolute rounded-md px-1.5 py-0.5 overflow-hidden hover:brightness-95 transition-all group select-none ${
+      className={`calendar-event absolute rounded-md px-1.5 py-0.5 overflow-hidden group select-none ${
         isRecurring ? "cursor-grab active:cursor-grabbing" : "cursor-pointer"
-      } ${isPreview ? "shadow-lg" : ""} ${
-        hasBackground
-          ? "bg-[var(--event-bg-light)] dark:bg-[var(--event-bg-dark)]"
-          : ""
-      }`}
+      } ${isPreview ? "opacity-80 shadow-lg" : ""}`}
       style={{
         top: `${top}px`,
         height: `${height}px`,
         left: laneLeft,
         right: laneRight,
-        backgroundColor: hasBackground ? undefined : bgColor,
-        "--event-bg-light": backgroundLightColor,
-        "--event-bg-dark": bgColor,
+        "--event-color": event.color,
         backgroundImage: hasSameColorOverlap ? sameColorPattern : undefined,
         borderLeft: `${isOverlapping ? 4 : 3}px solid ${borderColor}`,
         boxShadow: isOverlapping ? overlapShadow : undefined,
@@ -126,21 +110,9 @@ export function EventBlock({
         />
       )}
 
-      <p
-        className={`text-xs font-semibold leading-tight truncate ${
-          hasBackground ? "text-black dark:text-white" : ""
-        }`}
-        style={{ color: hasBackground ? undefined : `var(--calendar-event-text, ${event.color})` }}
-      >
-        {event.title}
-      </p>
+      <p className="text-xs font-semibold leading-tight truncate">{event.title}</p>
       {!isShort && (
-        <p
-          className={`text-xs leading-tight truncate ${
-            hasBackground ? "text-black/85 dark:text-white/85" : "opacity-70"
-          }`}
-          style={{ color: hasBackground ? undefined : `var(--calendar-event-text, ${event.color})` }}
-        >
+        <p className="text-xs leading-tight truncate">
           {format(start, "h:mm a")} – {format(end, "h:mm a")}
           {event.recurrenceRule && (
             <RotateCcw className="inline w-2.5 h-2.5 ml-0.5 opacity-60" />
