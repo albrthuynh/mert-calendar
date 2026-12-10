@@ -30,8 +30,6 @@ import {
   removeDeletedEventFromList,
 } from "@/lib/eventDelete";
 import {
-  fetchImportantDaysForRange,
-  fetchTodosForRange,
   deleteTodo,
   invalidateEventsCache,
   invalidateImportantDaysCache,
@@ -41,6 +39,7 @@ import { useNotificationPreferences } from "../context/NotificationPreferencesCo
 import { useEventReminderScheduler } from "../hooks/useEventReminderScheduler";
 import { useTodoReminderScheduler } from "../hooks/useTodoReminderScheduler";
 import { useCalendarEvents } from "../hooks/useCalendarEvents";
+import { useCalendarRangeDetails } from "../hooks/useCalendarRangeDetails";
 import { useLiveNow } from "../hooks/useLiveNow";
 import {
   EventDetailPopover,
@@ -159,34 +158,13 @@ export function WeekView({ onViewChange, backgroundUrl, loadingAppearance = fals
     [weekStart]
   );
 
-  const { loading: loadingEvents, refreshEvents } = useCalendarEvents(
-    weekStart.toISOString(), weekEnd.toISOString(), setEvents
+  const { loading: loadingEvents, hasOpened, refreshEvents } = useCalendarEvents(
+    weekStart.toISOString(), weekEnd.toISOString(), setEvents, true
   );
 
   useEventReminderScheduler({ events, prefs: notifPrefs });
 
-  // Fetch todos and important days whenever the visible week changes
-  useEffect(() => {
-    const start = weekStart.toISOString();
-    const end = weekEnd.toISOString();
-
-    const fetchAll = async () => {
-      try {
-        const startKey = format(weekStart, "yyyy-MM-dd");
-        const endKey = format(weekEnd, "yyyy-MM-dd");
-        const [nextTodos, nextImportantDays] = await Promise.all([
-          fetchTodosForRange(start, end),
-          fetchImportantDaysForRange(startKey, endKey),
-        ]);
-        setTodos(nextTodos);
-        setImportantDays(nextImportantDays);
-      } catch {
-        // Silently fail; user will see empty state
-      }
-    };
-
-    fetchAll();
-  }, [weekStart, weekEnd]);
+  useCalendarRangeDetails(weekStart.toISOString(), weekEnd.toISOString(), setTodos, setImportantDays);
 
   const goToPrevWeek = useCallback(
     () => setWeekStart((w) => subWeeks(w, 1)),
@@ -752,7 +730,7 @@ export function WeekView({ onViewChange, backgroundUrl, loadingAppearance = fals
       }
     : undefined;
 
-  const isOpening = loadingAppearance || loadingEvents;
+  const isOpening = loadingAppearance || (loadingEvents && !hasOpened);
 
   return (
     <div
@@ -789,6 +767,9 @@ export function WeekView({ onViewChange, backgroundUrl, loadingAppearance = fals
         </div>
         <h2 className="text-base font-semibold text-gray-800 dark:text-gray-100">{weekLabel}</h2>
         <div className="ml-auto flex items-center gap-2">
+          {loadingEvents && !isOpening && (
+            <span role="status" className="text-xs text-gray-600 dark:text-gray-400">Loading events…</span>
+          )}
           {onViewChange && (
             <ViewToggle currentView="week" onViewChange={onViewChange} />
           )}

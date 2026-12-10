@@ -1,15 +1,17 @@
 "use client";
 
-import { useEffect, type RefObject } from "react";
-import { eventsVersionChanged, invalidateEventsCache } from "@/lib/calendarDataCache";
+import { useEffect, useRef, type RefObject } from "react";
+import { fetchEventsVersion, invalidateEventsCache } from "@/lib/calendarDataCache";
 
 const POLL_INTERVAL_MS = 60 * 1000;
 const IDLE_TIMEOUT_MS = 2 * 60 * 1000;
 
 export function useCalendarEventRefresh(
-  refreshEvents: (options?: { force?: boolean }) => Promise<void>,
-  initialRead: RefObject<Promise<void> | null>,
+  refreshEvents: (options?: { force?: boolean }) => Promise<boolean>,
+  initialRead: RefObject<Promise<unknown> | null>,
 ) {
+  const appliedVersion = useRef<string | null>(null);
+
   useEffect(() => {
     let lastActivityAt = Date.now();
     let lastCheckAt: number | null = null;
@@ -29,10 +31,13 @@ export function useCalendarEventRefresh(
       lastCheckAt = now;
       checkInFlight = true;
       try {
-        if (await eventsVersionChanged() && !disposed) {
-          invalidateEventsCache();
-          await refreshEvents({ force: true });
-        }
+        const version = await fetchEventsVersion();
+        if (disposed || version === appliedVersion.current) return;
+
+        invalidateEventsCache();
+        const applied = await refreshEvents({ force: true });
+        // A superseded or failed refresh must leave this revision eligible for retry.
+        if (!disposed && applied) appliedVersion.current = version;
       } catch {
         // A failed freshness check should leave the current calendar visible.
       } finally {

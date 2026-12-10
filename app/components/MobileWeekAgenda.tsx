@@ -9,7 +9,7 @@ import {
   startOfDay,
 } from "date-fns";
 import { CalendarPlus, ListPlus } from "lucide-react";
-import { type CalendarEvent, type Todo } from "@/types/calendar";
+import { type CalendarEvent, type ImportantDay, type Todo } from "@/types/calendar";
 import { getEventsForDay } from "@/lib/calendarEventGrouping";
 import { formatCalendarClock } from "@/lib/calendarClock";
 import { TodoItem } from "./TodoItem";
@@ -22,6 +22,7 @@ interface MobileWeekAgendaProps {
   selectedDay: Date;
   events: CalendarEvent[];
   todos: Todo[];
+  importantDays?: ImportantDay[];
   activeTab: MobileWeekAgendaTab;
   hasBackground: boolean;
   onSelectDay: (day: Date) => void;
@@ -99,6 +100,7 @@ export function MobileWeekAgenda({
   selectedDay,
   events,
   todos,
+  importantDays = [],
   activeTab,
   hasBackground,
   onSelectDay,
@@ -144,6 +146,7 @@ export function MobileWeekAgenda({
             );
             const dayIsSelected = isSameDay(day, selectedDay);
             const dayIsToday = isToday(day);
+            const importantLabel = importantDays.find(({ date }) => date === format(day, "yyyy-MM-dd"))?.label.trim();
 
             return (
               <section
@@ -173,6 +176,9 @@ export function MobileWeekAgenda({
                       <span className="block text-sm font-semibold text-gray-800 dark:text-gray-100">
                         {format(day, "EEEE")}
                       </span>
+                      {importantLabel && (
+                        <span className="block truncate text-xs text-blue-700 dark:text-blue-300">{importantLabel}</span>
+                      )}
                       <span className="block text-[11px] text-gray-400 dark:text-gray-500">
                         {dayTodos.length} task{dayTodos.length === 1 ? "" : "s"}
                       </span>
@@ -231,6 +237,7 @@ export function MobileWeekAgenda({
           <div aria-hidden="true" />
           {weekDays.map((day) => {
             const dayIsToday = isToday(day);
+            const importantLabel = importantDays.find(({ date }) => date === format(day, "yyyy-MM-dd"))?.label.trim();
             const dayIsSelected = isSameDay(day, selectedDay);
             return (
               <button
@@ -240,7 +247,7 @@ export function MobileWeekAgenda({
                 className={`flex min-h-11 min-w-0 flex-col items-center justify-center gap-0.5 border-l border-slate-100 text-slate-600 dark:border-slate-800 dark:text-slate-300 ${
                   dayIsSelected ? "bg-blue-50 dark:bg-blue-950/60" : ""
                 }`}
-                aria-label={format(day, "EEEE, MMMM d")}
+                aria-label={`${format(day, "EEEE, MMMM d")}${importantLabel ? `, ${importantLabel}` : ""}`}
                 aria-current={dayIsToday ? "date" : undefined}
                 aria-pressed={dayIsSelected}
               >
@@ -252,6 +259,11 @@ export function MobileWeekAgenda({
                 }`}>
                   {format(day, "d")}
                 </span>
+                {importantLabel && (
+                  <span title={importantLabel} className="w-full truncate px-0.5 text-[9px] font-medium text-blue-700 dark:text-blue-300">
+                    {importantLabel}
+                  </span>
+                )}
               </button>
             );
           })}

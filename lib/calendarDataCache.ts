@@ -13,6 +13,7 @@ type CacheEntry<T> = {
 
 type FetchOptions = {
   force?: boolean;
+  priority?: RequestPriority;
 };
 
 type EventsVersionResponse = {
@@ -20,7 +21,6 @@ type EventsVersionResponse = {
 };
 
 const cache = new BoundedCache<CacheEntry<unknown>>(96);
-let knownEventsVersion: string | null = null;
 let eventsVersionInFlight: Promise<string> | null = null;
 
 function cacheKey(scope: string, parts: string[]) {
@@ -44,7 +44,7 @@ async function fetchJson<T>(
     return existing.inFlight;
   }
 
-  const request = fetch(url)
+  const request = (options.priority ? fetch(url, { priority: options.priority }) : fetch(url))
     .then(async (res) => {
       if (!res.ok) {
         throw new Error(`Request failed with status ${res.status}`);
@@ -109,7 +109,15 @@ export function invalidateImportantDaysCache() {
 export function invalidateCalendarDataCache() {
   cache.clear();
   clearSavedEvents();
-  knownEventsVersion = null;
+}
+
+function eventsRangeKey(start: string, end: string, userId?: string) {
+  return cacheKey("events", [userId ?? "", start, end, buildEventsUrl(start, end)]);
+}
+
+export function getCachedEventsForRange(start: string, end: string, userId?: string) {
+  const entry = cache.get(eventsRangeKey(start, end, userId)) as CacheEntry<CalendarEvent[]> | undefined;
+  return entry && entry.expiresAt > Date.now() ? entry.data : undefined;
 }
 
 export function fetchEventsForRange(
@@ -119,11 +127,16 @@ export function fetchEventsForRange(
 ) {
   const userId = options?.userId;
   return fetchJson<CalendarEvent[]>(
-    cacheKey("events", [userId ?? "", start, end, buildEventsUrl(start, end)]),
+    eventsRangeKey(start, end, userId),
     buildEventsUrl(start, end),
     options,
     userId ? (events) => saveEvents(userId, start, end, events) : undefined
   );
+}
+
+export function getCachedTodosForRange(start: string, end: string) {
+  const entry = cache.get(cacheKey("todos", [start, end])) as CacheEntry<Todo[]> | undefined;
+  return entry && entry.expiresAt > Date.now() ? entry.data : undefined;
 }
 
 export function fetchTodosForRange(
@@ -138,6 +151,11 @@ export function fetchTodosForRange(
   );
 }
 
+export function getCachedImportantDaysForRange(startKey: string, endKey: string) {
+  const entry = cache.get(cacheKey("importantDays", [startKey, endKey])) as CacheEntry<ImportantDay[]> | undefined;
+  return entry && entry.expiresAt > Date.now() ? entry.data : undefined;
+}
+
 export function fetchImportantDaysForRange(
   startKey: string,
   endKey: string,
@@ -150,7 +168,7 @@ export function fetchImportantDaysForRange(
   );
 }
 
-export async function eventsVersionChanged() {
+export function fetchEventsVersion() {
   if (!eventsVersionInFlight) {
     eventsVersionInFlight = fetch("/api/events/version")
       .then(async (res) => {
@@ -165,17 +183,5 @@ export async function eventsVersionChanged() {
       });
   }
 
-  const version = await eventsVersionInFlight;
-  if (knownEventsVersion === null) {
-    knownEventsVersion = version;
-    // The first check may have imported Google changes after the initial event read.
-    return true;
-  }
-
-  if (knownEventsVersion !== version) {
-    knownEventsVersion = version;
-    return true;
-  }
-
-  return false;
+  return eventsVersionInFlight;
 }

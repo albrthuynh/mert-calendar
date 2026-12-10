@@ -4,7 +4,6 @@ import { CalendarLoadingScreen } from "./CalendarLoadingScreen";
 
 import {
   useState,
-  useEffect,
   useRef,
   useCallback,
 } from "react";
@@ -44,8 +43,6 @@ import {
   removeDeletedEventFromList,
 } from "@/lib/eventDelete";
 import {
-  fetchImportantDaysForRange,
-  fetchTodosForRange,
   deleteTodo,
   invalidateEventsCache,
   invalidateImportantDaysCache,
@@ -54,6 +51,7 @@ import {
 import { useNotificationPreferences } from "../context/NotificationPreferencesContext";
 import { useEventReminderScheduler } from "../hooks/useEventReminderScheduler";
 import { useCalendarEvents } from "../hooks/useCalendarEvents";
+import { useCalendarRangeDetails } from "../hooks/useCalendarRangeDetails";
 import { useTodoReminderScheduler } from "../hooks/useTodoReminderScheduler";
 import {
   EventDetailPopover,
@@ -162,36 +160,12 @@ export function MobileDayView({ backgroundUrl, loadingAppearance = false }: Mobi
   const visibleStartIso = visibleRange.start.toISOString();
   const visibleEndIso = visibleRange.end.toISOString();
 
-  const { loading, refreshEvents } = useCalendarEvents(visibleStartIso, visibleEndIso, setEvents);
+  const isWeekMode = calendarMode === "week";
+  const { loading, hasOpened, refreshEvents } = useCalendarEvents(
+    visibleStartIso, visibleEndIso, setEvents, isWeekMode
+  );
 
-  // Fetch todos when the visible mobile range changes.
-  useEffect(() => {
-    const fetchAll = async () => {
-      try {
-        const nextTodos = await fetchTodosForRange(visibleStartIso, visibleEndIso);
-        setTodos(nextTodos);
-      } catch {
-        // empty
-      }
-    };
-
-    fetchAll();
-  }, [visibleEndIso, visibleStartIso]);
-
-  useEffect(() => {
-    const startKey = format(new Date(visibleStartIso), "yyyy-MM-dd");
-    const endKey = format(new Date(visibleEndIso), "yyyy-MM-dd");
-
-    const fetchImportantDays = async () => {
-      try {
-        setImportantDays(await fetchImportantDaysForRange(startKey, endKey));
-      } catch {
-        // empty
-      }
-    };
-
-    fetchImportantDays();
-  }, [visibleEndIso, visibleStartIso]);
+  useCalendarRangeDetails(visibleStartIso, visibleEndIso, setTodos, setImportantDays);
 
   const goToPrevWeek = useCallback(
     () => setCurrentDay((d) => startOfDay(subDays(d, 7))),
@@ -535,7 +509,7 @@ export function MobileDayView({ backgroundUrl, loadingAppearance = false }: Mobi
     ? "calendar-surface-overlay"
     : "";
 
-  const isOpening = loadingAppearance || loading;
+  const isOpening = loadingAppearance || (loading && (!isWeekMode || !hasOpened));
 
   return (
     <div
@@ -875,6 +849,10 @@ export function MobileDayView({ backgroundUrl, loadingAppearance = false }: Mobi
         </div>
       </div>
 
+      {isWeekMode && loading && !isOpening && (
+        <span role="status" className="px-4 py-1 text-xs text-gray-600 dark:text-gray-400">Loading events…</span>
+      )}
+
       {/* Content */}
       <div className="relative min-h-0 flex-1 overflow-hidden calendar-surface-overlay">
         {calendarMode === "week" ? (
@@ -883,6 +861,7 @@ export function MobileDayView({ backgroundUrl, loadingAppearance = false }: Mobi
             selectedDay={currentDay}
             events={events}
             todos={todos}
+            importantDays={importantDays}
             activeTab={activeTab}
             hasBackground={!!backgroundUrl}
             onSelectDay={selectDay}

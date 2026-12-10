@@ -4,7 +4,7 @@ import { createRoot } from "react-dom/client";
 import { CalendarCacheProvider } from "@/app/context/CalendarCacheContext";
 import { useCalendarEvents } from "@/app/hooks/useCalendarEvents";
 import { readSavedEvents, saveEvents } from "@/lib/persistentEventCache";
-import { eventsVersionChanged, fetchEventsForRange, invalidateCalendarDataCache, invalidateEventsCache } from "@/lib/calendarDataCache";
+import { fetchEventsForRange, invalidateCalendarDataCache, invalidateEventsCache } from "@/lib/calendarDataCache";
 import type { CalendarEvent } from "@/types/calendar";
 
 const start = "2026-11-01T00:00:00.000Z";
@@ -31,6 +31,7 @@ describe("returning-user event loading", () => {
 
   beforeEach(() => {
     Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+    jest.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
     invalidateCalendarDataCache();
     localStorage.clear();
     fetchMock = jest.fn();
@@ -54,27 +55,33 @@ describe("returning-user event loading", () => {
     }, createElement(Calendar, { rangeStart, rangeEnd }))));
   }
 
-  it("keeps the loading screen through sync and reveals the fresh range together", async () => {
-    saveEvents("user-1", start, end, [event]);
+  it("reveals stored events as a batch before Google sync finishes, then applies the synced range", async () => {
+    jest.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
     let finishSync!: (response: unknown) => void;
-    let finishFetch!: (response: unknown) => void;
+    let finishInitialFetch!: (response: unknown) => void;
+    let finishSyncedFetch!: (response: unknown) => void;
     versionMock.mockReturnValueOnce(new Promise((resolve) => { finishSync = resolve; }));
-    fetchMock.mockReturnValue(new Promise((resolve) => { finishFetch = resolve; }));
+    fetchMock
+      .mockReturnValueOnce(new Promise((resolve) => { finishInitialFetch = resolve; }))
+      .mockReturnValueOnce(new Promise((resolve) => { finishSyncedFetch = resolve; }));
 
     await render();
     expect(container.textContent).toBe("Loading");
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(versionMock).not.toHaveBeenCalled();
+
+    const second = { ...event, id: "event-2", originalId: "event-2", title: "New meeting" };
+    await act(async () => finishInitialFetch({ ok: true, json: async () => [event, second] }));
+    expect(container.textContent).toBe("ReadySaved meetingNew meeting");
+    expect(versionMock).toHaveBeenCalledTimes(1);
 
     await act(async () => finishSync({ ok: true, json: async () => ({ version: "1" }) }));
-    expect(container.textContent).toBe("Loading");
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(container.textContent).toBe("ReadySaved meetingNew meeting");
 
-    await act(async () => finishFetch({
+    await act(async () => finishSyncedFetch({
       ok: true,
-      json: async () => [
-        { ...event, title: "Updated meeting" },
-        { ...event, id: "event-2", originalId: "event-2", title: "New meeting" },
-      ],
+      json: async () => [{ ...event, title: "Updated meeting" }, second],
     }));
     expect(container.textContent).toBe("ReadyUpdated meetingNew meeting");
     expect(readSavedEvents("user-1", start, end)?.[0].title).toBe("Updated meeting");
@@ -135,15 +142,6 @@ describe("returning-user event loading", () => {
     }
     expect(JSON.parse(localStorage.getItem("mert-calendar:events:v1:user-1")!)).toHaveLength(12);
     expect(readSavedEvents("user-1", "19", end)).toEqual([]);
-  });
-
-  it("refreshes after the first background sync, then only when its revision changes", async () => {
-    versionMock.mockResolvedValueOnce({ ok: true, json: async () => ({ version: "1" }) });
-    expect(await eventsVersionChanged()).toBe(true);
-    versionMock.mockResolvedValueOnce({ ok: true, json: async () => ({ version: "1" }) });
-    expect(await eventsVersionChanged()).toBe(false);
-    versionMock.mockResolvedValueOnce({ ok: true, json: async () => ({ version: "2" }) });
-    expect(await eventsVersionChanged()).toBe(true);
   });
 
   it("still renders network results when browser storage is unavailable", async () => {
